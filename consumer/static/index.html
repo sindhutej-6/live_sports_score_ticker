@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Live Scoreboard</title>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #121212; color: #fff; margin: 0; padding: 20px; }
+        h1 { text-align: center; color: #00d2ff; }
+        .container { display: flex; gap: 20px; }
+        .matches { flex: 2; display: flex; flex-wrap: wrap; gap: 15px; }
+        .match-card { background: #1e1e1e; padding: 15px; border-radius: 8px; width: calc(50% - 15px); box-sizing: border-box; border-top: 4px solid #00d2ff; }
+        .teams { font-size: 1.2em; font-weight: bold; margin-bottom: 10px; display: flex; justify-content: space-between; }
+        .score { font-size: 2em; color: #00d2ff; text-align: center; margin: 10px 0; }
+        .status { color: #888; font-size: 0.9em; text-align: center; }
+        .sidebar { flex: 1; display: flex; flex-direction: column; gap: 20px; }
+        .alerts, .lag { background: #1e1e1e; padding: 15px; border-radius: 8px; border-top: 4px solid #ff4b4b; }
+        .lag { border-top: 4px solid #ffc107; }
+        ul { list-style-type: none; padding: 0; }
+        li { padding: 8px; border-bottom: 1px solid #333; font-size: 0.9em; }
+        .alert-goal { color: #00ff00; font-weight: bold; }
+        .alert-red { color: #ff0000; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>Live Sports Ticker</h1>
+    <div class="container">
+        <div class="matches" id="matches-container">
+            <!-- Matches will be loaded here -->
+        </div>
+        <div class="sidebar">
+            <div class="alerts">
+                <h3>Latest Alerts</h3>
+                <ul id="alerts-container"></ul>
+            </div>
+            <div class="lag">
+                <h3>Consumer Lag</h3>
+                <pre id="lag-container" style="font-size: 0.8em; color: #aaa;"></pre>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function fetchScores() {
+            try {
+                const res = await fetch('/scores');
+                const data = await res.json();
+                const container = document.getElementById('matches-container');
+                container.innerHTML = '';
+                for (const [matchId, matchData] of Object.entries(data)) {
+                    const teams = matchData.teams.length === 2 ? `${matchData.teams[0]} vs ${matchData.teams[1]}` : matchId;
+                    const score = matchData.score ? `${matchData.score[0]} - ${matchData.score[1]}` : '0 - 0';
+                    container.innerHTML += `
+                        <div class="match-card">
+                            <div class="teams">${teams}</div>
+                            <div class="score">${score}</div>
+                            <div class="status">${matchData.status}</div>
+                        </div>
+                    `;
+                }
+            } catch (e) { console.error('Error fetching scores', e); }
+        }
+
+        async function fetchAlerts() {
+            try {
+                const res = await fetch('/alerts');
+                const data = await res.json();
+                const container = document.getElementById('alerts-container');
+                container.innerHTML = '';
+                data.forEach(alert => {
+                    let className = '';
+                    if (alert.eventType === 'GOAL') className = 'alert-goal';
+                    if (alert.eventType === 'RED_CARD') className = 'alert-red';
+                    const team = alert.data?.team || 'Unknown';
+                    const minute = alert.data?.minute || '?';
+                    container.innerHTML += `<li class="${className}">${alert.eventType}: ${team} (${minute}')</li>`;
+                });
+            } catch (e) { console.error('Error fetching alerts', e); }
+        }
+
+        async function fetchLag() {
+            try {
+                const res = await fetch('/lag');
+                const data = await res.json();
+                document.getElementById('lag-container').innerText = JSON.stringify(data, null, 2);
+            } catch (e) { console.error('Error fetching lag', e); }
+        }
+
+        setInterval(fetchScores, 1500);
+        setInterval(fetchAlerts, 3000);
+        setInterval(fetchLag, 3000);
+        
+        // Initial fetch
+        fetchScores();
+        fetchAlerts();
+        fetchLag();
+    </script>
+</body>
+</html>
